@@ -1,0 +1,1268 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JIMU Camera & Motor Controller</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card: #181c26;
+      --card-border: #272d3d;
+      --panel: #12151e;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --green: #22c55e;
+      --red: #ef4444;
+      --red-hover: #dc2626;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 18px;
+      max-width: 1120px;
+      margin-inline: auto;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding: 14px 18px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+    }
+    .title-row { display: flex; align-items: center; gap: 10px; }
+    h1 { margin: 0; font-size: 1.3rem; font-weight: 700; }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: #2b1d20;
+      color: #fca5a5;
+      border: 1px solid #7f1d1d;
+    }
+    .badge.online {
+      background: #122b1d;
+      color: #86efac;
+      border-color: #166534;
+    }
+    .meta { font-size: 0.83rem; color: var(--muted); margin-top: 3px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    button {
+      cursor: pointer;
+      border: 1px solid var(--card-border);
+      background: #222836;
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 9px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      transition: background 0.15s, transform 0.08s;
+      user-select: none;
+    }
+    button:hover { background: #2d3548; }
+    button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #08121c; border-color: transparent; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-stop { background: var(--red); color: #fff; border-color: transparent; font-weight: 700; }
+    .btn-stop:hover { background: var(--red-hover); }
+    .btn-melody { background: #3b2a14; color: #fcd34d; border-color: #78350f; }
+    .btn-melody:hover { background: #4d3618; }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .tab-btn {
+      padding: 10px 18px;
+      border-radius: 10px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    .tab-btn.active {
+      background: #1d2b3d;
+      border-color: var(--accent);
+      color: var(--text);
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+    }
+    .camera-layout {
+      display: grid;
+      grid-template-columns: minmax(320px, 440px) 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 820px) {
+      .camera-layout { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 1.03rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .sub { font-size: 0.78rem; color: var(--muted); font-weight: 400; }
+
+    /* 2D Gimbal Pad */
+    .gimbal-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background:
+        radial-gradient(circle at center, rgba(56,189,248,0.08) 0%, transparent 70%),
+        linear-gradient(to right, rgba(255,255,255,0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.04) 1px, transparent 1px),
+        #0b0e14;
+      background-size: 100% 100%, 25% 25%, 25% 25%, 100% 100%;
+      border: 1px solid #2b3447;
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: crosshair;
+      touch-action: none;
+      user-select: none;
+    }
+    .gimbal-axis-x, .gimbal-axis-y {
+      position: absolute;
+      background: rgba(56, 189, 248, 0.22);
+      pointer-events: none;
+    }
+    .gimbal-axis-x { left: 0; right: 0; top: 50%; height: 1px; }
+    .gimbal-axis-y { top: 0; bottom: 0; left: 50%; width: 1px; }
+
+    .gimbal-limit-box {
+      position: absolute;
+      border: 1px dashed rgba(34, 197, 94, 0.45);
+      background: rgba(34, 197, 94, 0.04);
+      pointer-events: none;
+    }
+    .gimbal-reticle {
+      position: absolute;
+      width: 30px;
+      height: 30px;
+      margin-left: -15px;
+      margin-top: -15px;
+      border: 2px solid var(--accent);
+      border-radius: 50%;
+      background: rgba(56, 189, 248, 0.22);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.55);
+      pointer-events: none;
+      transition: left 0.05s linear, top 0.05s linear;
+    }
+    .gimbal-reticle::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 6px;
+      height: 6px;
+      margin: -3px 0 0 -3px;
+      border-radius: 50%;
+      background: #fff;
+    }
+    .gimbal-hud {
+      position: absolute;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.74rem;
+      color: var(--muted);
+      pointer-events: none;
+      padding: 4px 8px;
+      background: rgba(11, 14, 20, 0.72);
+      border-radius: 6px;
+    }
+    .hud-tl { top: 8px; left: 8px; color: var(--accent); }
+    .hud-tr { top: 8px; right: 8px; }
+    .hud-bl { bottom: 8px; left: 8px; }
+    .hud-br { bottom: 8px; right: 8px; }
+
+    .motor-row {
+      padding: 12px;
+      background: var(--panel);
+      border: 1px solid #222836;
+      border-radius: 10px;
+      margin-bottom: 10px;
+    }
+    .motor-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    .val { font-family: ui-monospace, Consolas, monospace; color: var(--accent); }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    input[type="number"], select {
+      background: #0f131c;
+      color: var(--text);
+      border: 1px solid var(--card-border);
+      border-radius: 7px;
+      padding: 5px 8px;
+      font-size: 0.85rem;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .btn-row button { flex: 1; padding: 7px 8px; font-size: 0.82rem; min-width: 58px; }
+
+    .settings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      font-size: 0.84rem;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { color: var(--muted); font-size: 0.78rem; }
+    .inline-row { display: flex; gap: 6px; align-items: center; }
+    .inline-row input[type="number"] { width: 70px; }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .preset-item {
+      display: flex;
+      gap: 4px;
+    }
+    .preset-item button:first-child { flex: 1; text-align: left; font-size: 0.82rem; }
+    .preset-item button:last-child { padding: 7px 9px; font-size: 0.78rem; color: var(--amber); }
+
+    /* Live Servo Gauge */
+    .gauge-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin-top: 14px;
+    }
+    .gauge-card {
+      background: var(--panel);
+      border: 1px solid #222836;
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+    }
+    .gauge-deg {
+      font-size: 2.1rem;
+      font-weight: 800;
+      font-family: ui-monospace, Consolas, monospace;
+      color: var(--accent);
+      margin-top: -8px;
+    }
+    .gauge-meta {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-family: ui-monospace, Consolas, monospace;
+      margin-top: 4px;
+    }
+    .pose-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .pose-chip {
+      background: #121722;
+      border: 1px solid #2b3447;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      font-family: ui-monospace, Consolas, monospace;
+      color: #cbd5e1;
+    }
+
+    .drive-pad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      max-width: 260px;
+      margin: 12px auto;
+    }
+    .drive-pad button {
+      height: 54px;
+      font-size: 1rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+    }
+    .drive-pad .key { font-size: 0.68rem; color: var(--muted); }
+    .drive-pad button.active { background: var(--accent); color: #08121c; }
+    .drive-pad button.active .key { color: #08121c; }
+
+    .log {
+      margin-top: 16px;
+      background: #0b0d12;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      height: 115px;
+      overflow-y: auto;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.78rem;
+      color: #9fb3c8;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="title-row">
+        <h1>🎥 JIMU Camera & Motor Controller</h1>
+        <span id="badge" class="badge">Відключено</span>
+      </div>
+      <div id="meta" class="meta">Натисни «Підключити», щоб знайти контролер по BLE</div>
+    </div>
+    <div class="actions">
+      <button id="btnConnect" class="btn-primary" onclick="connectBot()">Підключити</button>
+      <button id="btnDisconnect" onclick="disconnectBot()" disabled>Відключити</button>
+      <button id="btnMelody" class="btn-melody" onclick="playMelody()" disabled>🎵 Марш</button>
+      <button id="btnStop" class="btn-stop" onclick="emergencyStop()" disabled>⛔ СТОП (Space)</button>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button id="tabBtn-angles" class="tab-btn active" onclick="switchTab('angles')">📐 Датчик кутів (Live)</button>
+    <button id="tabBtn-camera" class="tab-btn" onclick="switchTab('camera')">🎥 Камера (Pan / Tilt)</button>
+    <button id="tabBtn-motors" class="tab-btn" onclick="switchTab('motors')">⚙️ Мотори та Пульт</button>
+  </div>
+
+  <!-- ================= TAB 0: LIVE SERVO ANGLE READER ================= -->
+  <div id="tab-angles" class="tab-panel active">
+    <div class="card">
+      <h2>Зчитування положення сервоприводів <span class="sub">команда 0x0B Read_Back</span></h2>
+      <div class="actions" style="align-items:center;">
+        <button id="btnPoll" class="btn-primary" onclick="toggleAnglePoll()" disabled>▶ Старт live-читання</button>
+        <button id="btnReadOnce" onclick="readAnglesOnce()" disabled>🔄 Зчитати 1 раз</button>
+        <label style="display:flex;align-items:center;gap:6px;font-size:0.86rem;color:var(--text);margin-left:6px;">
+          <input id="powerDownRead" type="checkbox" checked />
+          Відпустити момент (крутити рукою)
+        </label>
+        <div style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:0.83rem;color:var(--muted);">
+          <span>Інтервал:</span>
+          <input id="pollInterval" type="range" min="100" max="600" step="50" value="180" style="width:110px;"
+                 oninput="document.getElementById('pollMsVal').textContent = this.value + ' мс'" />
+          <span id="pollMsVal" class="val">180 мс</span>
+        </div>
+      </div>
+
+      <div id="gaugeGrid" class="gauge-grid"></div>
+    </div>
+
+    <div class="card" style="margin-top:16px;">
+      <h2>Навчання рукою (Teach & Playback) <span class="sub">крути серво рукою → записуй точки → відтворюй</span></h2>
+      <div class="actions">
+        <button id="btnRecPose" onclick="recordPose()" disabled>➕ Записати поточну позу</button>
+        <button id="btnReplayPoses" class="btn-primary" onclick="replayPoses()" disabled>▶ Відтворити рух</button>
+        <button onclick="clearPoses()">🗑 Очистити</button>
+      </div>
+      <div id="poseList" class="pose-list">
+        <span class="sub">Поки немає записаних точок. Увімкни live-читання, вистав серво рукою й натисни «➕ Записати поточну позу».</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= TAB 1: CAMERA GIMBAL ================= -->
+  <div id="tab-camera" class="tab-panel">
+    <div class="camera-layout">
+      <!-- Left: 2D Interactive Pan/Tilt Pad -->
+      <div class="card">
+        <h2>2D-приціл камери <span class="sub">тягни мишкою або стрілками</span></h2>
+        <div id="gimbalPad" class="gimbal-wrap">
+          <div class="gimbal-axis-x"></div>
+          <div class="gimbal-axis-y"></div>
+          <div id="gimbalLimitBox" class="gimbal-limit-box"></div>
+          <div id="gimbalReticle" class="gimbal-reticle" style="left:50%;top:50%"></div>
+          <div id="hudPos" class="gimbal-hud hud-tl">PAN 0° • TILT 0°</div>
+          <div class="gimbal-hud hud-tr">↑ Вгору</div>
+          <div class="gimbal-hud hud-bl">← Ліво</div>
+          <div class="gimbal-hud hud-br">Право →</div>
+        </div>
+
+        <div class="btn-row" style="margin-top:12px;">
+          <button onclick="nudgeCam(-15, 0)">◀ -15°</button>
+          <button onclick="nudgeCam(0, 15)">▲ +15°</button>
+          <button class="btn-primary" onclick="centerCam()">🎯 Центр (C)</button>
+          <button onclick="nudgeCam(0, -15)">▼ -15°</button>
+          <button onclick="nudgeCam(15, 0)">+15° ▶</button>
+        </div>
+
+        <div class="motor-row" style="margin-top:12px;margin-bottom:0;">
+          <div class="motor-head">
+            <span>Плавність повороту</span>
+            <span id="camDurVal" class="val">250 мс</span>
+          </div>
+          <input id="camDur" type="range" min="100" max="1500" step="50" value="250"
+                 oninput="document.getElementById('camDurVal').textContent = this.value + ' мс'" />
+        </div>
+      </div>
+
+      <!-- Right: Fine Sliders, Presets, Limits -->
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <div class="card">
+          <h2>Точні кути <span class="sub">Pan & Tilt (0x09)</span></h2>
+
+          <div class="motor-row">
+            <div class="motor-head">
+              <span>↔ Pan (горизонт)</span>
+              <span id="panVal" class="val">0°</span>
+            </div>
+            <input id="panSlider" type="range" min="-120" max="120" step="1" value="0"
+                   oninput="onCamSliderInput()" />
+            <div class="btn-row">
+              <button onclick="setCamAngles(-90, camTilt)">-90°</button>
+              <button onclick="setCamAngles(-45, camTilt)">-45°</button>
+              <button onclick="setCamAngles(0, camTilt)">0°</button>
+              <button onclick="setCamAngles(45, camTilt)">+45°</button>
+              <button onclick="setCamAngles(90, camTilt)">+90°</button>
+            </div>
+          </div>
+
+          <div class="motor-row" style="margin-bottom:0;">
+            <div class="motor-head">
+              <span>↕ Tilt (нахил)</span>
+              <span id="tiltVal" class="val">0°</span>
+            </div>
+            <input id="tiltSlider" type="range" min="-120" max="120" step="1" value="0"
+                   oninput="onCamSliderInput()" />
+            <div class="btn-row">
+              <button onclick="setCamAngles(camPan, -60)">-60°</button>
+              <button onclick="setCamAngles(camPan, -30)">-30°</button>
+              <button onclick="setCamAngles(camPan, 0)">0°</button>
+              <button onclick="setCamAngles(camPan, 30)">+30°</button>
+              <button onclick="setCamAngles(camPan, 60)">+60°</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Швидкі позиції <span class="sub">натисни 💾 щоб зберегти поточний кут</span></h2>
+          <div id="presetGrid" class="preset-grid"></div>
+        </div>
+
+        <div class="card">
+          <h2>Налаштування осей і лімітів <span class="sub">захист від упору в корпус</span></h2>
+          <div class="settings-grid">
+            <div class="field">
+              <label>Серво Pan (вліво/вправо)</label>
+              <div class="inline-row">
+                <select id="panServoId" onchange="saveCamConfig()">
+                  <option value="1" selected>Серво #1</option>
+                  <option value="2">Серво #2</option>
+                  <option value="3">Серво #3</option>
+                  <option value="4">Серво #4</option>
+                </select>
+                <label style="display:flex;align-items:center;gap:4px;color:var(--text);">
+                  <input id="invertPan" type="checkbox" onchange="saveCamConfig()" /> Інверт
+                </label>
+              </div>
+            </div>
+            <div class="field">
+              <label>Серво Tilt (вгору/вниз)</label>
+              <div class="inline-row">
+                <select id="tiltServoId" onchange="saveCamConfig()">
+                  <option value="1">Серво #1</option>
+                  <option value="2" selected>Серво #2</option>
+                  <option value="3">Серво #3</option>
+                  <option value="4">Серво #4</option>
+                </select>
+                <label style="display:flex;align-items:center;gap:4px;color:var(--text);">
+                  <input id="invertTilt" type="checkbox" onchange="saveCamConfig()" /> Інверт
+                </label>
+              </div>
+            </div>
+            <div class="field">
+              <label>Ліміт Pan (Min .. Max °)</label>
+              <div class="inline-row">
+                <input id="panMin" type="number" min="-120" max="0" value="-90" onchange="saveCamConfig()" />
+                <span>..</span>
+                <input id="panMax" type="number" min="0" max="120" value="90" onchange="saveCamConfig()" />
+              </div>
+            </div>
+            <div class="field">
+              <label>Ліміт Tilt (Min .. Max °)</label>
+              <div class="inline-row">
+                <input id="tiltMin" type="number" min="-120" max="0" value="-60" onchange="saveCamConfig()" />
+                <span>..</span>
+                <input id="tiltMax" type="number" min="0" max="120" value="60" onchange="saveCamConfig()" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= TAB 2: MOTORS & DRIVE ================= -->
+  <div id="tab-motors" class="tab-panel">
+    <div class="grid">
+      <div class="card">
+        <h2>Пульт їзди <span class="sub">WASD</span></h2>
+        <div class="btn-row" style="margin-top:0;margin-bottom:10px;">
+          <button id="modeServo" class="btn-primary" onclick="setDriveMode('servo')">Серво (0x07)</button>
+          <button id="modeDc" onclick="setDriveMode('dc')">DC-мотори (0x90)</button>
+        </div>
+        <div class="motor-head">
+          <span>Швидкість пульта</span>
+          <span id="driveSpeedVal" class="val">500</span>
+        </div>
+        <input id="driveSpeed" type="range" min="150" max="1000" step="50" value="500"
+               oninput="document.getElementById('driveSpeedVal').textContent = this.value" />
+        <label style="display:flex;align-items:center;gap:8px;font-size:0.84rem;color:var(--muted);margin-top:8px;">
+          <input id="invertRight" type="checkbox" checked /> Інвертувати правий мотор при їзді вперед
+        </label>
+
+        <div class="drive-pad">
+          <div></div>
+          <button id="pad-w" onpointerdown="drive('fwd')" onpointerup="driveStop()" onpointerleave="driveStop()">▲<span class="key">W</span></button>
+          <div></div>
+          <button id="pad-a" onpointerdown="drive('left')" onpointerup="driveStop()" onpointerleave="driveStop()">◀<span class="key">A</span></button>
+          <button class="btn-stop" onclick="emergencyStop()">■<span class="key" style="color:#fee2e2">Space</span></button>
+          <button id="pad-d" onpointerdown="drive('right')" onpointerup="driveStop()" onpointerleave="driveStop()">▶<span class="key">D</span></button>
+          <div></div>
+          <button id="pad-s" onpointerdown="drive('back')" onpointerup="driveStop()" onpointerleave="driveStop()">▼<span class="key">S</span></button>
+          <div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Великі DC-мотори <span class="sub">-150 .. +150 (0x90)</span></h2>
+        <div class="motor-head" style="margin-bottom:10px;">
+          <span style="font-size:0.84rem;color:var(--muted)">Тривалість імпульсу</span>
+          <span id="dcDurVal" class="val">2000 мс</span>
+        </div>
+        <input id="dcDur" type="range" min="300" max="6000" step="100" value="2000"
+               oninput="document.getElementById('dcDurVal').textContent = this.value + ' мс'" />
+        <div id="dcControls" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="card">
+        <h2>Обертання серво <span class="sub">режим колеса (0x07)</span></h2>
+        <div id="wheelControls"></div>
+      </div>
+
+      <div class="card">
+        <h2>Окремі кути серво <span class="sub">-120° .. +120° (0x09)</span></h2>
+        <div class="motor-head" style="margin-bottom:10px;">
+          <span style="font-size:0.84rem;color:var(--muted)">Час руху (мс)</span>
+          <span id="angleDurVal" class="val">400 мс</span>
+        </div>
+        <input id="angleDur" type="range" min="100" max="2000" step="100" value="400"
+               oninput="document.getElementById('angleDurVal').textContent = this.value + ' мс'" />
+        <div id="angleControls" style="margin-top:10px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="log" class="log">[Готово] Підключи контролер і рухай 2D-приціл камери (або стрілки / I J K L).</div>
+
+  <script>
+    let connected = false;
+    let activeTab = "angles";
+    let servos = [1, 2];
+    let dcMotors = [1, 2];
+    let driveMode = "servo";
+    let activeDrive = null;
+
+    // Live Servo Angle Reader state
+    let pollingAngles = false;
+    let pollTimer = null;
+    let latestAngles = {};
+    let recordedPoses = [];
+
+    // Camera Pan / Tilt state
+    let camPan = 0;
+    let camTilt = 0;
+    let camSending = false;
+    let camPending = null;
+    let camLastSent = 0;
+    let draggingPad = false;
+
+    const DEFAULT_CFG = {
+      panServoId: 1,
+      tiltServoId: 2,
+      invertPan: false,
+      invertTilt: false,
+      panMin: -90,
+      panMax: 90,
+      tiltMin: -60,
+      tiltMax: 60,
+      presets: [
+        { name: "Прямо", pan: 0, tilt: 0 },
+        { name: "Вгору", pan: 0, tilt: 35 },
+        { name: "Лівий фланг", pan: -60, tilt: 0 },
+        { name: "Правий фланг", pan: 60, tilt: 0 },
+      ],
+    };
+
+    let camCfg = loadCamConfig();
+
+    function loadCamConfig() {
+      try {
+        const raw = localStorage.getItem("jimu_cam_cfg_v1");
+        if (raw) return { ...DEFAULT_CFG, ...JSON.parse(raw) };
+      } catch {}
+      return structuredClone(DEFAULT_CFG);
+    }
+
+    function applyCamConfigToUI() {
+      document.getElementById("panServoId").value = String(camCfg.panServoId);
+      document.getElementById("tiltServoId").value = String(camCfg.tiltServoId);
+      document.getElementById("invertPan").checked = !!camCfg.invertPan;
+      document.getElementById("invertTilt").checked = !!camCfg.invertTilt;
+      document.getElementById("panMin").value = camCfg.panMin;
+      document.getElementById("panMax").value = camCfg.panMax;
+      document.getElementById("tiltMin").value = camCfg.tiltMin;
+      document.getElementById("tiltMax").value = camCfg.tiltMax;
+
+      const panSl = document.getElementById("panSlider");
+      panSl.min = camCfg.panMin;
+      panSl.max = camCfg.panMax;
+      const tiltSl = document.getElementById("tiltSlider");
+      tiltSl.min = camCfg.tiltMin;
+      tiltSl.max = camCfg.tiltMax;
+
+      updateLimitBox();
+      renderPresets();
+      updateGimbalVisuals();
+    }
+
+    function saveCamConfig() {
+      camCfg.panServoId = Number(document.getElementById("panServoId").value);
+      camCfg.tiltServoId = Number(document.getElementById("tiltServoId").value);
+      camCfg.invertPan = document.getElementById("invertPan").checked;
+      camCfg.invertTilt = document.getElementById("invertTilt").checked;
+      camCfg.panMin = clamp(Number(document.getElementById("panMin").value), -120, 0);
+      camCfg.panMax = clamp(Number(document.getElementById("panMax").value), 0, 120);
+      camCfg.tiltMin = clamp(Number(document.getElementById("tiltMin").value), -120, 0);
+      camCfg.tiltMax = clamp(Number(document.getElementById("tiltMax").value), 0, 120);
+      localStorage.setItem("jimu_cam_cfg_v1", JSON.stringify(camCfg));
+      camPan = clamp(camPan, camCfg.panMin, camCfg.panMax);
+      camTilt = clamp(camTilt, camCfg.tiltMin, camCfg.tiltMax);
+      applyCamConfigToUI();
+    }
+
+    function clamp(v, lo, hi) {
+      return Math.max(lo, Math.min(hi, v));
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      for (const name of ["angles", "camera", "motors"]) {
+        document.getElementById(`tab-${name}`).classList.toggle("active", name === tab);
+        document.getElementById(`tabBtn-${name}`).classList.toggle("active", name === tab);
+      }
+      if (tab !== "angles" && pollingAngles) {
+        stopAnglePoll();
+      }
+    }
+
+    // ---- Live Servo Angle Reader (0x0B) ----
+    function renderGauges() {
+      const grid = document.getElementById("gaugeGrid");
+      grid.innerHTML = "";
+      for (const id of servos) {
+        grid.innerHTML += `
+          <div class="gauge-card">
+            <div class="motor-head" style="justify-content:center;gap:8px;margin-bottom:4px;">
+              <span>Серво #${id}</span>
+              <span id="gstat-${id}" class="sub">очікування</span>
+            </div>
+            <svg viewBox="0 0 220 150" width="220" height="150" style="overflow:visible;">
+              <!-- Background arc (-120 to +120 deg) -->
+              <path d="M 32 135 A 90 90 0 1 1 188 135" fill="none" stroke="#232a3a" stroke-width="12" stroke-linecap="round" />
+              <!-- Center 0 deg tick -->
+              <line x1="110" y1="22" x2="110" y2="34" stroke="#64748b" stroke-width="2" />
+              <text x="110" y="16" text-anchor="middle" fill="#8b949e" font-size="11">0°</text>
+              <text x="20" y="146" text-anchor="middle" fill="#8b949e" font-size="11">-120°</text>
+              <text x="200" y="146" text-anchor="middle" fill="#8b949e" font-size="11">+120°</text>
+              <!-- Needle -->
+              <g id="gneedle-${id}" transform="rotate(0 110 110)" style="transition: transform 0.12s ease-out;">
+                <line x1="110" y1="110" x2="110" y2="32" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" />
+                <circle cx="110" cy="110" r="7" fill="#38bdf8" />
+                <circle cx="110" cy="110" r="3" fill="#0f1117" />
+              </g>
+            </svg>
+            <div id="gdeg-${id}" class="gauge-deg">0°</div>
+            <div id="gmeta-${id}" class="gauge-meta">raw: — • target: —</div>
+          </div>`;
+      }
+    }
+
+    function updateGaugeUI(item) {
+      const id = item.id;
+      const statEl = document.getElementById(`gstat-${id}`);
+      if (!statEl) return;
+      if (!item.success) {
+        statEl.textContent = "помилка";
+        statEl.style.color = "#f87171";
+        return;
+      }
+      statEl.textContent = "OK";
+      statEl.style.color = "#4ade80";
+      const deg = Math.round(item.actual_deg);
+      latestAngles[id] = deg;
+      const clamped = clamp(deg, -120, 120);
+      const needle = document.getElementById(`gneedle-${id}`);
+      if (needle) needle.setAttribute("transform", `rotate(${clamped} 110 110)`);
+      document.getElementById(`gdeg-${id}`).textContent = (deg > 0 ? "+" : "") + deg + "°";
+      document.getElementById(`gmeta-${id}`).textContent =
+        `raw: ${item.actual_raw} • target: ${Math.round(item.target_deg)}°`;
+    }
+
+    async function readAnglesOnce() {
+      if (!connected) return;
+      const pd = document.getElementById("powerDownRead").checked ? "1" : "0";
+      try {
+        const res = await api(`/api/servo/read?ids=${servos.join(",")}&power_down=${pd}`);
+        for (const item of res.servos) updateGaugeUI(item);
+      } catch (e) {
+        log("Помилка читання 0x0B: " + e.message);
+        stopAnglePoll();
+      }
+    }
+
+    async function pollLoop() {
+      if (!pollingAngles || !connected) return;
+      await readAnglesOnce();
+      if (!pollingAngles) return;
+      const ms = Number(document.getElementById("pollInterval").value);
+      pollTimer = setTimeout(pollLoop, ms);
+    }
+
+    function startAnglePoll() {
+      if (!connected) return log("Спочатку підключи робота!");
+      pollingAngles = true;
+      const btn = document.getElementById("btnPoll");
+      btn.textContent = "⏸ Пауза live-читання";
+      btn.className = "btn-stop";
+      log("📐 Запущено live-зчитування положення серво (0x0B)...");
+      pollLoop();
+    }
+
+    function stopAnglePoll() {
+      pollingAngles = false;
+      if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+      const btn = document.getElementById("btnPoll");
+      if (btn) {
+        btn.textContent = "▶ Старт live-читання";
+        btn.className = "btn-primary";
+      }
+    }
+
+    function toggleAnglePoll() {
+      if (pollingAngles) stopAnglePoll();
+      else startAnglePoll();
+    }
+
+    function recordPose() {
+      if (!Object.keys(latestAngles).length) {
+        return log("Спочатку зчитай поточні кути серво!");
+      }
+      recordedPoses.push({ ...latestAngles });
+      renderPoses();
+      log(`➕ Записано позу #${recordedPoses.length}: ${JSON.stringify(latestAngles)}`);
+    }
+
+    function clearPoses() {
+      recordedPoses = [];
+      renderPoses();
+    }
+
+    function renderPoses() {
+      const el = document.getElementById("poseList");
+      document.getElementById("btnReplayPoses").disabled = !connected || recordedPoses.length === 0;
+      if (!recordedPoses.length) {
+        el.innerHTML = `<span class="sub">Поки немає записаних точок. Увімкни live-читання, вистав серво рукою й натисни «➕ Записати поточну позу».</span>`;
+        return;
+      }
+      el.innerHTML = recordedPoses
+        .map((p, i) => {
+          const txt = Object.entries(p).map(([k, v]) => `#${k}:${v}°`).join(" ");
+          return `<span class="pose-chip">${i + 1}. ${txt}</span>`;
+        })
+        .join("");
+    }
+
+    async function replayPoses() {
+      if (!connected || !recordedPoses.length) return;
+      stopAnglePoll();
+      log(`▶ Відтворюю ${recordedPoses.length} записаних поз...`);
+      try {
+        await api("/api/servo/replay", { poses: recordedPoses, duration_ms: 500 });
+        log("✅ Відтворення завершено!");
+      } catch (e) {
+        log("Помилка відтворення: " + e.message);
+      }
+    }
+
+    function log(msg) {
+      const el = document.getElementById("log");
+      const ts = new Date().toLocaleTimeString();
+      el.textContent += `\n[${ts}] ${msg}`;
+      el.scrollTop = el.scrollHeight;
+    }
+
+    async function api(path, body = null) {
+      const res = await fetch(path, {
+        method: body !== null ? "POST" : "GET",
+        headers: body !== null ? { "Content-Type": "application/json" } : {},
+        body: body !== null ? JSON.stringify(body) : undefined,
+      });
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(txt || res.statusText);
+      }
+      return await res.json();
+    }
+
+    // ---- Camera Gimbal Logic ----
+    function updateLimitBox() {
+      const box = document.getElementById("gimbalLimitBox");
+      const leftPct = ((camCfg.panMin + 120) / 240) * 100;
+      const rightPct = ((120 - camCfg.panMax) / 240) * 100;
+      const topPct = ((120 - camCfg.tiltMax) / 240) * 100;
+      const botPct = ((camCfg.tiltMin + 120) / 240) * 100;
+      box.style.left = leftPct + "%";
+      box.style.right = rightPct + "%";
+      box.style.top = topPct + "%";
+      box.style.bottom = botPct + "%";
+    }
+
+    function updateGimbalVisuals() {
+      const xPct = ((camPan + 120) / 240) * 100;
+      const yPct = ((120 - camTilt) / 240) * 100;
+      const ret = document.getElementById("gimbalReticle");
+      ret.style.left = xPct + "%";
+      ret.style.top = yPct + "%";
+
+      document.getElementById("hudPos").textContent = `PAN ${camPan}° • TILT ${camTilt}°`;
+      document.getElementById("panVal").textContent = `${camPan}°`;
+      document.getElementById("tiltVal").textContent = `${camTilt}°`;
+      document.getElementById("panSlider").value = camPan;
+      document.getElementById("tiltSlider").value = camTilt;
+    }
+
+    function setCamAngles(pan, tilt, immediate = false) {
+      camPan = Math.round(clamp(pan, camCfg.panMin, camCfg.panMax));
+      camTilt = Math.round(clamp(tilt, camCfg.tiltMin, camCfg.tiltMax));
+      updateGimbalVisuals();
+      queueCamSend(immediate);
+    }
+
+    function nudgeCam(dPan, dTilt) {
+      setCamAngles(camPan + dPan, camTilt + dTilt, true);
+    }
+
+    function centerCam() {
+      setCamAngles(0, 0, true);
+    }
+
+    function onCamSliderInput() {
+      const p = Number(document.getElementById("panSlider").value);
+      const t = Number(document.getElementById("tiltSlider").value);
+      setCamAngles(p, t, false);
+    }
+
+    function queueCamSend(immediate = false) {
+      if (!connected) return;
+      const panOut = camCfg.invertPan ? -camPan : camPan;
+      const tiltOut = camCfg.invertTilt ? -camTilt : camTilt;
+      const angles = {};
+      angles[camCfg.panServoId] = panOut;
+      if (camCfg.tiltServoId !== camCfg.panServoId) {
+        angles[camCfg.tiltServoId] = tiltOut;
+      }
+      camPending = {
+        angles,
+        duration_ms: Number(document.getElementById("camDur").value),
+        pan: camPan,
+        tilt: camTilt,
+      };
+      flushCamQueue(immediate);
+    }
+
+    async function flushCamQueue(immediate = false) {
+      if (camSending || !camPending) return;
+      const minGap = immediate ? 40 : 120;
+      const wait = minGap - (performance.now() - camLastSent);
+      if (wait > 0) {
+        setTimeout(() => flushCamQueue(false), wait);
+        return;
+      }
+      const job = camPending;
+      camPending = null;
+      camSending = true;
+      camLastSent = performance.now();
+      try {
+        await api("/api/servo/angle", {
+          angles: job.angles,
+          duration_ms: job.duration_ms,
+        });
+        log(`🎥 Камера -> PAN ${job.pan}°, TILT ${job.tilt}° (${job.duration_ms} мс)`);
+      } catch (e) {
+        log("Помилка камери: " + e.message);
+      } finally {
+        camSending = false;
+        if (camPending) flushCamQueue(false);
+      }
+    }
+
+    function renderPresets() {
+      const grid = document.getElementById("presetGrid");
+      grid.innerHTML = "";
+      camCfg.presets.forEach((p, idx) => {
+        grid.innerHTML += `
+          <div class="preset-item">
+            <button onclick="setCamAngles(${p.pan}, ${p.tilt}, true)">
+              ${p.name} <span class="sub">(${p.pan}°, ${p.tilt}°)</span>
+            </button>
+            <button title="Зберегти поточний кут сюди" onclick="savePreset(${idx})">💾</button>
+          </div>`;
+      });
+    }
+
+    function savePreset(idx) {
+      camCfg.presets[idx].pan = camPan;
+      camCfg.presets[idx].tilt = camTilt;
+      localStorage.setItem("jimu_cam_cfg_v1", JSON.stringify(camCfg));
+      renderPresets();
+      log(`💾 Збережено пресет «${camCfg.presets[idx].name}»: PAN ${camPan}°, TILT ${camTilt}°`);
+    }
+
+    // 2D Pad pointer handling
+    const pad = document.getElementById("gimbalPad");
+    function updateFromPointer(e) {
+      const rect = pad.getBoundingClientRect();
+      const nx = clamp((e.clientX - rect.left) / rect.width, 0, 1);
+      const ny = clamp((e.clientY - rect.top) / rect.height, 0, 1);
+      const pan = Math.round(nx * 240 - 120);
+      const tilt = Math.round(120 - ny * 240);
+      setCamAngles(pan, tilt, false);
+    }
+    pad.addEventListener("pointerdown", (e) => {
+      draggingPad = true;
+      pad.setPointerCapture(e.pointerId);
+      updateFromPointer(e);
+    });
+    pad.addEventListener("pointermove", (e) => {
+      if (draggingPad) updateFromPointer(e);
+    });
+    pad.addEventListener("pointerup", () => { draggingPad = false; });
+    pad.addEventListener("pointercancel", () => { draggingPad = false; });
+
+    // ---- Motors & Connection Logic ----
+    function setDriveMode(mode) {
+      driveMode = mode;
+      const sl = document.getElementById("driveSpeed");
+      const val = document.getElementById("driveSpeedVal");
+      document.getElementById("modeServo").className = mode === "servo" ? "btn-primary" : "";
+      document.getElementById("modeDc").className = mode === "dc" ? "btn-primary" : "";
+      if (mode === "dc") {
+        sl.min = 30; sl.max = 150; sl.step = 10; sl.value = 100;
+      } else {
+        sl.min = 150; sl.max = 1000; sl.step = 50; sl.value = 500;
+      }
+      val.textContent = sl.value;
+    }
+
+    function renderServoControls() {
+      const wheelEl = document.getElementById("wheelControls");
+      const angleEl = document.getElementById("angleControls");
+      const dcEl = document.getElementById("dcControls");
+      wheelEl.innerHTML = "";
+      angleEl.innerHTML = "";
+      dcEl.innerHTML = "";
+
+      for (const id of dcMotors) {
+        dcEl.innerHTML += `
+          <div class="motor-row">
+            <div class="motor-head">
+              <span>DC Мотор #${id}</span>
+              <span id="dcval-${id}" class="val">0</span>
+            </div>
+            <input id="dcslider-${id}" type="range" min="-150" max="150" step="10" value="0"
+                   oninput="document.getElementById('dcval-${id}').textContent = this.value"
+                   onchange="setDcMotor(${id}, Number(this.value))" />
+            <div class="btn-row">
+              <button onclick="setDcMotor(${id}, -100)">◀ -100</button>
+              <button onclick="setDcMotor(${id}, 0)">■ 0</button>
+              <button onclick="setDcMotor(${id}, 100)">▶ +100</button>
+            </div>
+          </div>`;
+      }
+
+      for (const id of servos) {
+        wheelEl.innerHTML += `
+          <div class="motor-row">
+            <div class="motor-head">
+              <span>Серво #${id}</span>
+              <span id="wval-${id}" class="val">0</span>
+            </div>
+            <input id="wslider-${id}" type="range" min="-1000" max="1000" step="50" value="0"
+                   oninput="document.getElementById('wval-${id}').textContent = this.value"
+                   onchange="setServoWheel(${id}, Number(this.value))" />
+            <div class="btn-row">
+              <button onclick="setServoWheel(${id}, -500)">◀ -500</button>
+              <button onclick="setServoWheel(${id}, 0)">■ 0</button>
+              <button onclick="setServoWheel(${id}, 500)">▶ +500</button>
+            </div>
+          </div>`;
+
+        angleEl.innerHTML += `
+          <div class="motor-row">
+            <div class="motor-head">
+              <span>Серво #${id}</span>
+              <span id="aval-${id}" class="val">0°</span>
+            </div>
+            <input id="aslider-${id}" type="range" min="-120" max="120" step="5" value="0"
+                   oninput="document.getElementById('aval-${id}').textContent = this.value + '°'"
+                   onchange="setServoAngle(${id}, Number(this.value))" />
+            <div class="btn-row">
+              <button onclick="setServoAngle(${id}, -90)">-90°</button>
+              <button onclick="setServoAngle(${id}, -45)">-45°</button>
+              <button onclick="setServoAngle(${id}, 0)">0°</button>
+              <button onclick="setServoAngle(${id}, 45)">+45°</button>
+              <button onclick="setServoAngle(${id}, 90)">+90°</button>
+            </div>
+          </div>`;
+      }
+    }
+
+    function applyStatus(st) {
+      connected = !!st.connected;
+      const badge = document.getElementById("badge");
+      badge.textContent = connected ? "Підключено" : "Відключено";
+      badge.className = "badge" + (connected ? " online" : "");
+
+      document.getElementById("btnConnect").disabled = connected;
+      document.getElementById("btnDisconnect").disabled = !connected;
+      document.getElementById("btnStop").disabled = !connected;
+      document.getElementById("btnMelody").disabled = !connected;
+      document.getElementById("btnPoll").disabled = !connected;
+      document.getElementById("btnReadOnce").disabled = !connected;
+      document.getElementById("btnRecPose").disabled = !connected;
+      document.getElementById("btnReplayPoses").disabled = !connected || recordedPoses.length === 0;
+
+      if (!connected) stopAnglePoll();
+
+      if (connected) {
+        servos = st.servos && st.servos.length ? st.servos : [1, 2];
+        const detectedDc = st.motors && st.motors.length ? st.motors : [];
+        dcMotors = detectedDc.length ? detectedDc : [1, 2];
+        document.getElementById("meta").textContent =
+          `${st.device_type || "JIMU"} (${st.firmware || "?"}) • Батарея: ${st.battery_voltage}V • Серво: [${servos.join(", ")}] • DC: [${detectedDc.join(", ") || "не виявлено"}]`;
+        if (detectedDc.length) setDriveMode("dc");
+      } else {
+        document.getElementById("meta").textContent =
+          "Натисни «Підключити», щоб знайти контролер по BLE";
+      }
+      renderGauges();
+      renderServoControls();
+    }
+
+    async function connectBot() {
+      const btn = document.getElementById("btnConnect");
+      btn.disabled = true;
+      btn.textContent = "Пошук...";
+      log("Сканування BLE і підключення...");
+      try {
+        const st = await api("/api/connect", {});
+        applyStatus(st);
+        log(`Підключено до ${st.address} (${st.firmware}, ${st.battery_voltage}V)`);
+      } catch (e) {
+        log("Помилка підключення: " + e.message);
+        btn.disabled = false;
+      } finally {
+        btn.textContent = "Підключити";
+      }
+    }
+
+    async function disconnectBot() {
+      const st = await api("/api/disconnect", {});
+      applyStatus(st);
+      log("Відключено.");
+    }
+
+    async function setServoWheel(id, speed) {
+      document.getElementById(`wslider-${id}`).value = speed;
+      document.getElementById(`wval-${id}`).textContent = speed;
+      if (!connected) return log("Спочатку підключи робота!");
+      try {
+        await api("/api/servo/rotate", { ids: [id], speed });
+        log(`Серво #${id} -> швидкість ${speed}`);
+      } catch (e) { log("Помилка: " + e.message); }
+    }
+
+    async function setServoAngle(id, deg) {
+      document.getElementById(`aslider-${id}`).value = deg;
+      document.getElementById(`aval-${id}`).textContent = deg + "°";
+      if (!connected) return log("Спочатку підключи робота!");
+      const duration_ms = Number(document.getElementById("angleDur").value);
+      try {
+        await api("/api/servo/angle", { angles: { [id]: deg }, duration_ms });
+        log(`Серво #${id} -> кут ${deg}° (${duration_ms} мс)`);
+      } catch (e) { log("Помилка: " + e.message); }
+    }
+
+    async function setDcMotor(id, speed) {
+      document.getElementById(`dcslider-${id}`).value = speed;
+      document.getElementById(`dcval-${id}`).textContent = speed;
+      if (!connected) return log("Спочатку підключи робота!");
+      const duration_ms = Number(document.getElementById("dcDur").value);
+      try {
+        if (speed === 0) {
+          await api("/api/motor/stop", { ids: [id] });
+          log(`DC Мотор #${id} -> СТОП`);
+        } else {
+          await api("/api/motor/set", { speeds: { [id]: speed }, duration_ms });
+          log(`DC Мотор #${id} -> швидкість ${speed} (${duration_ms} мс)`);
+        }
+      } catch (e) { log("Помилка DC: " + e.message); }
+    }
+
+    async function drive(dir) {
+      if (!connected || activeDrive === dir) return;
+      activeDrive = dir;
+      const spd = Number(document.getElementById("driveSpeed").value);
+      const inv = document.getElementById("invertRight").checked ? -1 : 1;
+      const list = driveMode === "dc" ? dcMotors : servos;
+      const m1 = list[0] ?? 1;
+      const m2 = list[1] ?? 2;
+      let speeds = {};
+      if (dir === "fwd")   speeds = { [m1]: spd,  [m2]: spd * inv };
+      if (dir === "back")  speeds = { [m1]: -spd, [m2]: -spd * inv };
+      if (dir === "left")  speeds = { [m1]: -spd, [m2]: spd * inv };
+      if (dir === "right") speeds = { [m1]: spd,  [m2]: -spd * inv };
+      try {
+        if (driveMode === "dc") {
+          await api("/api/motor/set", { speeds, duration_ms: 5000 });
+        } else {
+          await api("/api/servo/rotate", { speeds });
+        }
+        log(`Пульт (${driveMode}): ${dir}`);
+      } catch (e) { log("Помилка: " + e.message); }
+    }
+
+    async function driveStop() {
+      if (!activeDrive) return;
+      activeDrive = null;
+      if (!connected) return;
+      try {
+        if (driveMode === "dc") {
+          await api("/api/motor/stop", { ids: dcMotors });
+        } else {
+          await api("/api/servo/rotate", { ids: servos, speed: 0 });
+        }
+      } catch (e) {}
+    }
+
+    async function emergencyStop() {
+      activeDrive = null;
+      camPending = null;
+      for (const id of servos) {
+        const sl = document.getElementById(`wslider-${id}`);
+        if (sl) { sl.value = 0; document.getElementById(`wval-${id}`).textContent = 0; }
+      }
+      for (const id of dcMotors) {
+        const sl = document.getElementById(`dcslider-${id}`);
+        if (sl) { sl.value = 0; document.getElementById(`dcval-${id}`).textContent = 0; }
+      }
+      if (!connected) return;
+      try {
+        await api("/api/servo/stop", {});
+        await api("/api/motor/stop", { ids: dcMotors }).catch(() => {});
+        log("⛔ СТОП усіх моторів і серво!");
+      } catch (e) { log("Помилка: " + e.message); }
+    }
+
+    async function playMelody() {
+      if (!connected) return;
+      try {
+        await api("/api/melody", {});
+        log("🎵 Грає Імперський марш...");
+      } catch (e) { log("Помилка: " + e.message); }
+    }
+
+    // Keyboard shortcuts
+    const WASD_MAP = { w: "fwd", s: "back", a: "left", d: "right" };
+    window.addEventListener("keydown", (e) => {
+      if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+      const k = e.key.toLowerCase();
+      if (k === " ") { e.preventDefault(); emergencyStop(); return; }
+
+      // Camera Pan/Tilt keys (Arrows or I/J/K/L, C = center)
+      if (activeTab === "camera" || ["i", "j", "k", "l", "c"].includes(k)) {
+        const step = e.shiftKey ? 15 : 5;
+        if (k === "arrowleft" || k === "j")  { e.preventDefault(); nudgeCam(-step, 0); return; }
+        if (k === "arrowright" || k === "l") { e.preventDefault(); nudgeCam(step, 0); return; }
+        if (k === "arrowup" || k === "i")    { e.preventDefault(); nudgeCam(0, step); return; }
+        if (k === "arrowdown" || k === "k")  { e.preventDefault(); nudgeCam(0, -step); return; }
+        if (k === "c")                       { e.preventDefault(); centerCam(); return; }
+      }
+
+      if (e.repeat) return;
+      if (WASD_MAP[k]) {
+        e.preventDefault();
+        drive(WASD_MAP[k]);
+        const padId = { fwd: "pad-w", back: "pad-s", left: "pad-a", right: "pad-d" }[WASD_MAP[k]];
+        document.getElementById(padId)?.classList.add("active");
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      const k = e.key.toLowerCase();
+      if (WASD_MAP[k]) {
+        driveStop();
+        const padId = { fwd: "pad-w", back: "pad-s", left: "pad-a", right: "pad-d" }[WASD_MAP[k]];
+        document.getElementById(padId)?.classList.remove("active");
+      }
+    });
+
+    applyCamConfigToUI();
+    renderGauges();
+    renderServoControls();
+    api("/api/status").then(applyStatus).catch(() => {});
+  </script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+bleak>=0.22.0
+# Optional for examples:
+# aiohttp>=3.9.0     # examples/web_controller.py
+# hidapi>=0.14.0     # examples/dualsense_control.py
