@@ -2,10 +2,11 @@
 
 Ultimate **single-file Python BLE library** ([`jimu.py`](jimu.py)) and complete Bluetooth Low Energy protocol reverse-engineering documentation for **UBTECH JIMU Robots** (verified on **BuilderBots Overdrive / `S1JIMU` / firmware `Jimu_b0.26`** with DC motors and servos).
 
-Designed with **two clean layers in one standalone file** (`pip install bleak`):
+Designed with **three clean tiers** (`pip install bleak`):
 
-- **Kid-Friendly Sync API (`JimuRobot`)** — Zero `async`/`await`, plain English commands (`forward`, `turn_right`, `servo`, `eyes_color("cyan")`, `distance_cm`, `play_notes`), auto-detects DC vs Servo drive, safe auto-stop on exit.
-- **Pro Async Robotics API (`JimuClient`, `MotorController`, `ServoController`, `PIDController`)** — Per-motor/per-servo calibration & safety limits (`MotorConfig`, `ServoConfig`), smooth S-curve velocity ramping (`ramp_to`), continuous DC motor keepalive (no 6-second hardware timeout!), Arcade & Tank drive, eased multi-keyframe trajectories, Teach & Playback (`0x0B`), real-time `0x05` fault reports (`FaultReport`), and built-in `PIDController`.
+- **Tier 1 — Kid-Friendly Sync API (`jimu.JimuRobot`)** — Zero `async`/`await`, plain English commands (`forward`, `turn_right`, `servo`, `eyes_color("cyan")`, `distance_cm`, `play_notes`), auto-detects DC vs Servo drive, safe auto-stop on exit.
+- **Tier 2 — Pro Async Robotics API (`jimu.JimuClient`, `MotorController`, `ServoController`, `PIDController`)** — Per-motor/per-servo calibration & safety limits (`MotorConfig`, `ServoConfig`), smooth S-curve velocity ramping (`ramp_to`), continuous DC motor keepalive (no 6-second hardware timeout!), Arcade & Tank drive, eased multi-keyframe trajectories, Teach & Playback (`0x0B`), real-time `0x05` fault reports (`FaultReport`), and built-in `PIDController`.
+- **Tier 3 — Bare-Metal Low-Level Submodule ([`lowlevel/`](lowlevel/README.md))** — Preserves the original minimal two-file architecture (`lowlevel/protocol.py` + `lowlevel/client.py`) with maximum wire-level fine-tuning: custom GATT UUIDs, write mode, pacing/keepalive overrides, per-motor independent ticks (`0x90`), raw `0..240` servo bytes (`0x09`), raw frame sending, and raw RX notification sniffing.
 
 ---
 
@@ -61,10 +62,12 @@ asyncio.run(main())
 
 ---
 
-## Included Examples & Tests
+## Included Submodules, Examples & Tests
 
 | Path | Description |
 | --- | --- |
+| [`jimu.py`](jimu.py) | Standalone single-file library (Tier 1 Kid-Friendly + Tier 2 Pro API + CLI) |
+| [`lowlevel/`](lowlevel/README.md) | Tier 3 original modular low-level library (`protocol.py` + `client.py`) for bare-metal fine-tuning |
 | [`examples/kids_quickstart.py`](examples/kids_quickstart.py) | 10-line kid-friendly synchronous quickstart (`JimuRobot`) |
 | [`examples/pro_motor_control.py`](examples/pro_motor_control.py) | Calibrated ramping, continuous DC drive, safe servo trajectories & PID |
 | [`examples/web_controller.py`](examples/web_controller.py) | Local Web UI: live `0x0B` SVG angle gauges + Teach & Playback + 2D Camera Pan/Tilt pad + WASD/DC drive |

@@ -191,5 +191,29 @@ class TestKidAndProAPIs(unittest.TestCase):
             self.assertAlmostEqual(ease_value(1.0, kind), 1.0)
 
 
+class TestLowLevelSubmodule(unittest.TestCase):
+    def test_lowlevel_raw_codecs(self):
+        from lowlevel import (
+            CMDCode as RawCMD,
+            JimuRawClient,
+            build_packet as raw_build,
+            encode_dc_motors_raw,
+            encode_servo_positions_raw,
+        )
+
+        self.assertIsNotNone(JimuRawClient)
+        # Per-motor independent ticks: motor 1 (+120, 20 ticks), motor 2 (-90, 10 ticks)
+        dc = encode_dc_motors_raw({1: (120, 20), 2: (-90, 10)})
+        # Reversed ID order: motor 2 (-90=FFA6, 10=000A), motor 1 (+120=0078, 20=0014)
+        self.assertEqual(dc, bytes.fromhex("01 03 ff a6 00 0a 00 78 00 14"))
+
+        sv = encode_servo_positions_raw({1: 150, 2: 90}, sport_time_byte=10, tail_ms=200)
+        self.assertEqual(sv, bytes.fromhex("00 00 00 03 96 5a 0a 00 c8"))
+
+        # Test pad_empty=False for raw frame experimentation
+        unpadded = raw_build(RawCMD.KEEPALIVE, b"", pad_empty=False)
+        self.assertEqual(unpadded, bytes.fromhex("fb bf 05 03 08 ed"))
+
+
 if __name__ == "__main__":
     unittest.main()
