@@ -1,28 +1,15 @@
 # jimu-robot
 
-Single-file Python BLE library (`jimu.py`) and complete Bluetooth Low Energy protocol reverse-engineering documentation for **UBTECH JIMU Robots** (tested on **BuilderBots Overdrive / `S1JIMU` / firmware `Jimu_b0.26`** with DC motors and servos).
+Ultimate **single-file Python BLE library** ([`jimu.py`](jimu.py)) and complete Bluetooth Low Energy protocol reverse-engineering documentation for **UBTECH JIMU Robots** (verified on **BuilderBots Overdrive / `S1JIMU` / firmware `Jimu_b0.26`** with DC motors and servos).
+
+Designed with **two clean layers in one standalone file** (`pip install bleak`):
+
+- **Kid-Friendly Sync API (`JimuRobot`)** — Zero `async`/`await`, plain English commands (`forward`, `turn_right`, `servo`, `eyes_color("cyan")`, `distance_cm`, `play_notes`), auto-detects DC vs Servo drive, safe auto-stop on exit.
+- **Pro Async Robotics API (`JimuClient`, `MotorController`, `ServoController`, `PIDController`)** — Per-motor/per-servo calibration & safety limits (`MotorConfig`, `ServoConfig`), smooth S-curve velocity ramping (`ramp_to`), continuous DC motor keepalive (no 6-second hardware timeout!), Arcade & Tank drive, eased multi-keyframe trajectories, Teach & Playback (`0x0B`), real-time `0x05` fault reports (`FaultReport`), and built-in `PIDController`.
 
 ---
 
-## Features
-
-- **Zero-clutter single-file library** — drop [`jimu.py`](jimu.py) into any Python project (`pip install bleak`).
-- **Verified on real hardware:**
-  - Auto-discovery (`My_Jimu_*` / `Jimu*`, excluding `Jimuspk*` Bluetooth speakers)
-  - ISSC Transparent UART (`49535343-...`) with automatic HM-10 (`0xFFE0`) fallback
-  - Background keepalive (`0x03`), single-flight pacing, and incremental frame reassembly
-  - **Board discovery (`0x01`, `0x08`, `0x36`)** & **Battery (`0x27`)**
-  - **DC Motors (`0x90`, `0x91`, `0x92`)** — simultaneous multi-motor speed & duration control
-  - **Servos (`0x09` angle, `0x07` wheel mode, `0x0B` live angle read-back & torque release, `0x3B` fault reset)**
-  - **Peripherals & Sensors (`0x71`, `0x7E`, `0x79`)**
-- **Included examples (`examples/`):**
-  - Live **Web Controller** (SVG servo angle gauges + Teach & Playback + 2D Pan/Tilt Camera pad + WASD/DC drive)
-  - **PS5 DualSense** tank drive with **adaptive trigger resistance** on L2/R2 + stick servo control
-  - **Servo Melody Player** (Imperial March using servo motor pitch)
-
----
-
-## Quick Start
+## 1. Kid-Friendly Quick Start (Zero `async`/`await`)
 
 ```bash
 pip install bleak
@@ -31,31 +18,59 @@ python jimu.py --info
 ```
 
 ```python
+from jimu import JimuRobot
+
+with JimuRobot() as bot:
+    bot.eyes_color("cyan")               # Named colors: red, green, blue, cyan, yellow, purple...
+    bot.forward(speed=75, seconds=1.5)   # Auto-uses DC motors or servo wheels!
+    bot.turn_right(speed=65, seconds=0.6)
+    bot.servo(1, angle=45, speed="slow") # Speed presets: very_slow, slow, normal, fast, instant
+    print("Servo #1 angle:", bot.servo_angle(1), "°")
+    print("Distance:", bot.distance_cm(), "cm")
+    bot.stop()
+```
+
+---
+
+## 2. Pro Motor & Servo Control API (`async`)
+
+```python
 import asyncio
-from jimu import JimuClient
+from jimu import JimuClient, MotorConfig, MotorController, ServoConfig, ServoController, PIDController
 
 async def main():
-    async with JimuClient() as bot:
-        await bot.handshake()
-        info = await bot.get_board_info()
-        print(f"FW={info.firmware_version}, Batt={info.battery_voltage}V")
-        print(f"Servos={info.servos}, DC Motors={info.motors}")
+    async with JimuClient(on_fault=lambda f: print("FAULT:", f)) as client:
+        await client.handshake()
+        info = await client.get_board_info()
 
-        # Move servos to angles (-120..+120 deg)
-        await bot.set_servos({1: 45, 2: -45}, duration_ms=400)
-        await asyncio.sleep(0.6)
+        # Calibrated DC motors: invert right wheel, fix 5% drift, smooth S-curve ramp & soft brake
+        motors = MotorController(client, left_id=1, right_id=2)
+        motors.configure(MotorConfig(motor_id=2, inverted=True, scale=0.95, max_speed=140))
+        await motors.ramp_to({1: 110, 2: 110}, ramp_sec=0.8, easing="ease_in_out", continuous=True)
+        await asyncio.sleep(2.0)
+        await motors.stop(brake_ramp_sec=0.5)
 
-        # Read live servo angle (power_down=True releases torque so you can turn by hand)
-        ang = await bot.read_servo_angle(1, power_down=True)
-        print(f"Servo #1 actual angle: {ang.actual_deg:+.1f}° (raw={ang.actual_raw})")
-
-        # Spin DC motors (-150..+150) for 1.5s
-        await bot.set_motors({1: 100, 2: 100}, duration_ms=1500)
-        await asyncio.sleep(1.6)
-        await bot.stop_motors([1, 2])
+        # Wire-safe servo limits + zero-point trim + smooth eased trajectory
+        servos = ServoController(client)
+        servos.configure(ServoConfig(servo_id=1, min_deg=-75, max_deg=75, trim_deg=0))
+        servos.configure(ServoConfig(servo_id=2, min_deg=-45, max_deg=45, trim_deg=0))
+        await servos.play_trajectory([({1: 60, 2: 25}, 1.0), ({1: 0, 2: 0}, 0.8)], easing="smoothstep")
 
 asyncio.run(main())
 ```
+
+---
+
+## Included Examples & Tests
+
+| Path | Description |
+| --- | --- |
+| [`examples/kids_quickstart.py`](examples/kids_quickstart.py) | 10-line kid-friendly synchronous quickstart (`JimuRobot`) |
+| [`examples/pro_motor_control.py`](examples/pro_motor_control.py) | Calibrated ramping, continuous DC drive, safe servo trajectories & PID |
+| [`examples/web_controller.py`](examples/web_controller.py) | Local Web UI: live `0x0B` SVG angle gauges + Teach & Playback + 2D Camera Pan/Tilt pad + WASD/DC drive |
+| [`examples/dualsense_control.py`](examples/dualsense_control.py) | PS5 DualSense tank drive with **adaptive trigger resistance** (L2/R2) + stick servo control |
+| [`examples/play_melody.py`](examples/play_melody.py) | Play the Imperial March melody using JIMU servo motor whine |
+| [`tests/test_jimu.py`](tests/test_jimu.py) | Unit tests (`python -m unittest discover -s tests -v`) including real hardware frame captures |
 
 ---
 
